@@ -1013,6 +1013,14 @@
                   `cursor: ${scale > 1 ? "grab" : "pointer"}; touch-action: none;`
             : "",
     );
+    // How the image eases between places: the swipe's release, or a zoom.
+    const imgTransition = $derived(
+        pointers.size > 0 || rebasing
+            ? "none"
+            : swipeAnimMs
+              ? `transform ${swipeAnimMs}ms ${SWIPE_EASE}`
+              : "transform 0.2s ease",
+    );
     function setRenderScale(next: number) {
         holdStill();
         renderScale = next;
@@ -1719,7 +1727,7 @@
                     ? '6em'
                     : '2em'}); max-height: calc(100{vu}vh - {interfaceState.isMobile
                     ? '6em'
-                    : '2em'}); transform: translateX({swipeDx}px); transition: {swiping ||
+                    : '2em'}); will-change: transform; transform: translateX({swipeDx}px); transition: {swiping ||
                 rebasing
                     ? 'none'
                     : 'transform 0.2s ease'};"
@@ -1879,8 +1887,18 @@
                  stops any image tap from bubbling to the surrounding message
                  row.) -->
             <!-- The wrapper is sized by the <img> so a preview canvas can lie
-                 exactly over it. -->
-            <div class="relative flex pointer-events-none">
+                 exactly over it. It carries the pan and the image the zoom:
+                 the wrapper's own compositor layer moves without a repaint.
+                 Panned in the page's layer, the image left lines of its edge
+                 behind, which Chromium's repaint area missed. will-change on
+                 the scaled <img> itself would keep its unzoomed, blurry
+                 raster. -->
+            <div
+                class="relative flex pointer-events-none"
+                style="will-change: transform; transform: translate({tx +
+                    swipeDx}px, {ty}px); transition: {imgTransition};"
+                ontransitionend={onSwipeEnd}
+            >
                 <!-- Keyed on the source: an <img> whose src changes keeps
                      painting the old picture until the new one has loaded, so
                      on a slow connection a step (or the next swipe, dragging
@@ -1907,19 +1925,13 @@
                         onpointercancel={onPointerUp}
                         ondblclick={onImgDblClick}
                         ondragstart={(e) => e.preventDefault()}
-                        ontransitionend={onSwipeEnd}
                         style="max-width: calc(100{vu}vw - {interfaceState.isMobile
                             ? '6em'
                             : '2em'}); max-height: calc(100{vu}vh - {interfaceState.isMobile
                             ? '6em'
-                            : '2em'}); object-fit: contain; border-radius: var(--zam-radius-lg); touch-action: none; transform: translate({tx +
-                            swipeDx}px, {ty}px) scale({scale /
-                            renderScale}); transition: {pointers.size === 0 &&
-                        !rebasing
-                            ? swipeAnimMs
-                                ? `transform ${swipeAnimMs}ms ${SWIPE_EASE}`
-                                : 'transform 0.2s ease'
-                            : 'none'}; cursor: {scale > 1
+                            : '2em'}); object-fit: contain; border-radius: var(--zam-radius-lg); touch-action: none; transform: scale({scale /
+                            renderScale}); transition: {imgTransition}; cursor: {scale >
+                        1
                             ? 'grab'
                             : 'zoom-in'}; {imgBoxStyle} {renderSizeStyle} {imgPlaceholderStyle}"
                         class:hidden={previewShown && !imgBoxStyle}
@@ -1939,11 +1951,7 @@
                             ? "absolute inset-0 w-full h-full pointer-events-none"
                             : "block"}
                         class:hidden={!previewShown}
-                        style="max-width: calc(100{vu}vw - {viewGutter}); max-height: calc(100{vu}vh - {viewGutter}); object-fit: contain; border-radius: var(--zam-radius-lg); transform: translate({tx +
-                            swipeDx}px, {ty}px) scale({scale}); transition: {pointers.size ===
-                            0 && !rebasing
-                            ? 'transform 0.2s ease'
-                            : 'none'};"
+                        style="max-width: calc(100{vu}vw - {viewGutter}); max-height: calc(100{vu}vh - {viewGutter}); object-fit: contain; border-radius: var(--zam-radius-lg); transform: scale({scale}); transition: {imgTransition};"
                     ></canvas>
                 {/if}
             </div>
@@ -1958,7 +1966,7 @@
                 >
                     <div
                         class="relative"
-                        style="{overlayBox} {overlayPlaceholder} border-radius: var(--zam-radius-lg); transform: translateX({overlayX}px); transition: {overlayTransition};"
+                        style="{overlayBox} {overlayPlaceholder} border-radius: var(--zam-radius-lg); will-change: transform; transform: translateX({overlayX}px); transition: {overlayTransition};"
                         ontransitionend={onSwipeEnd}
                     >
                         <!-- Keyed for the same reason as the viewer's <img>: a

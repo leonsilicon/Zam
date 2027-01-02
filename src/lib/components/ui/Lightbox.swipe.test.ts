@@ -141,7 +141,7 @@ describe("Lightbox swipe", () => {
         const img = render();
         pointer(img, "pointerdown", 300, 400);
         pointer(img, "pointermove", 240, 400);
-        expect(img.style.transform).toContain("translate(-60px");
+        expect(img.parentElement!.style.transform).toContain("translate(-60px");
         pointer(img, "pointerup", 240, 400);
         settle();
     });
@@ -188,7 +188,9 @@ describe("Lightbox swipe", () => {
         drag(img, 300, 400, 100, 400);
         settle();
         expect(onNext).not.toHaveBeenCalled();
-        expect(img.style.transform).not.toContain("translate(0px");
+        expect(img.parentElement!.style.transform).not.toContain(
+            "translate(0px",
+        );
     });
 
     it("swipes from an edge the image is already panned to", () => {
